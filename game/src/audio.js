@@ -1,70 +1,58 @@
-// audio.js — all sound is synthesised with WebAudio: no audio files, no
-// network. The context is created lazily on the first click (browsers block
-// sound before interaction), and every call is guarded so a missing or
-// blocked AudioContext can never break the game.
+// audio.js — tiny synthesised sound effects via WebAudio. No audio files,
+// no network: every sound is an oscillator blip shaped in code.
 
-let audioContext = null;
+let ctx = null;
 let muted = false;
 
-export function setMuted(value) {
-  muted = value;
+function ensureCtx() {
+  if (!ctx) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+    } catch {
+      ctx = null;
+    }
+  }
+  if (ctx && ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
+/** Play a short tone. `freq` in Hz, `dur` in seconds, `type` oscillator shape. */
+export function blip(freq, dur = 0.12, type = 'sine', gain = 0.08) {
+  if (muted) return;
+  const ac = ensureCtx();
+  if (!ac) return;
+  try {
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(gain, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    osc.connect(g).connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + dur);
+  } catch {
+    // Sound is garnish; a failure here must never break the game.
+  }
+}
+
+export const sfx = {
+  click: () => blip(660, 0.06, 'triangle', 0.05),
+  pickup: () => { blip(520, 0.08, 'sine', 0.07); setTimeout(() => blip(780, 0.1, 'sine', 0.07), 70); },
+  success: () => { blip(523, 0.12, 'sine', 0.08); setTimeout(() => blip(659, 0.12, 'sine', 0.08), 110); setTimeout(() => blip(784, 0.2, 'sine', 0.08), 220); },
+  fail: () => blip(180, 0.18, 'sawtooth', 0.04),
+  win: () => {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.3, 'triangle', 0.09), i * 160));
+  },
+};
+
+/** Toggle mute. Returns the new muted state. */
+export function toggleMute() {
+  muted = !muted;
+  return muted;
 }
 
 export function isMuted() {
   return muted;
-}
-
-function context() {
-  if (muted) return null;
-  try {
-    if (!audioContext) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      audioContext = new AudioCtx();
-    }
-    if (audioContext.state === 'suspended') void audioContext.resume();
-    return audioContext;
-  } catch {
-    return null;
-  }
-}
-
-function tone(freq, seconds, type, gainValue, when = 0) {
-  const ctx = context();
-  if (!ctx) return;
-  try {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(gainValue, ctx.currentTime + when);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + when + seconds);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(ctx.currentTime + when);
-    osc.stop(ctx.currentTime + when + seconds);
-  } catch {
-    // Sound is garnish; the game plays on without it.
-  }
-}
-
-/** A soft click for picking things up and opening things. */
-export function playClick() {
-  tone(660, 0.07, 'sine', 0.08);
-}
-
-/** A warm two-note chime when a puzzle step succeeds. */
-export function playSuccess() {
-  tone(523, 0.16, 'sine', 0.1);
-  tone(784, 0.24, 'sine', 0.1, 0.12);
-}
-
-/** A low buzz when something does not work. */
-export function playError() {
-  tone(160, 0.18, 'sawtooth', 0.05);
-}
-
-/** The rising arpeggio when the light finally turns. */
-export function playWin() {
-  [523, 659, 784, 1047].forEach((freq, i) => tone(freq, 0.3, 'sine', 0.1, i * 0.14));
 }

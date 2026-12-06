@@ -1,159 +1,191 @@
-// puzzles.js — the four linked puzzles and the win.
-// Every puzzle step is a small function that takes the state and answers
-// { ok, line } — the line is what Mira says about it. The main loop only
-// renders; all rules live here, so the walkthrough can be tested by calling
-// these functions in order.
-//
-// The chain: fish -> Barnaby moves -> brass key -> drawer -> oil can +
-// code clue -> plaque 1847 -> tower door -> lamp room -> oil + matches ->
-// lamp lit -> rag -> clean lens -> crank -> the light turns (win).
+// puzzles.js — the four linked puzzles of the Midnight Clock.
+// Pure logic over `state`: no DOM here, so the Node smoke test plays the
+// whole chain through these same functions a player uses.
+// Every function returns { ok, line, win? } where line is { speaker, text }.
 
-import { ITEMS, inventoryAdd, inventoryHas, inventoryRemove } from './items.js';
-import { barnabyLine, miraSelfLine } from './dialogue.js';
+import { inventoryAdd, inventoryRemove, readNote } from './items.js';
+import { crowLine, lookLine, pickupLine, winLine } from './dialogue.js';
+import { exitTarget } from './rooms.js';
 
-/** The tower door's combination, found on the brass plaque: EST. 1847. */
-export const DOOR_CODE = '1847';
+export const DOOR_CODE = '317';
 
-function line(speaker, text) {
-  return { speaker, text };
+/** A fresh game state. */
+export function freshState() {
+  return {
+    room: 'workshop',
+    inv: [],
+    taken: {},
+    flags: {
+      toolboxOiled: false,
+      toolboxOpen: false,
+      crowFed: false,
+      boltUnlocked: false,
+      doorOpen: false,
+      panelOpen: false,
+      gearFitted: false,
+      gearsOiled: false,
+      wound: false,
+      won: false,
+    },
+    clicks: 0,
+    hintsUsed: 0,
+  };
 }
 
-/** Try to use `itemId` on `hotspotId`. Returns { handled, ok, line }. */
-export function tryUseItem(state, itemId, hotspotId) {
-  const item = ITEMS[itemId];
-  if (!item) return { handled: false, ok: false, line: line('Mira', 'I am not carrying that.') };
-
-  // Puzzle 1 — feed the cat.
-  if (hotspotId === 'barnaby' && itemId === 'fish') {
-    if (state.flags.catFed) return { handled: true, ok: false, line: line('Barnaby', 'Barnaby has already eaten. He blinks at you, full and smug.') };
-    inventoryRemove(state.inv, 'fish');
-    state.flags.catFed = true;
-    return { handled: true, ok: true, line: line('Barnaby', 'Barnaby wolfs the fish, purrs like a small engine, and hops off the cushion. Something brass glints underneath.') };
-  }
-
-  // Puzzle 2 — the drawer takes the brass key.
-  if (hotspotId === 'drawer' && itemId === 'brass-key') {
-    if (state.flags.drawerOpen) return { handled: true, ok: false, line: line('Mira', 'The drawer is already open.') };
-    inventoryRemove(state.inv, 'brass-key');
-    state.flags.drawerOpen = true;
-    inventoryAdd(state.inv, 'oil-can');
-    return { handled: true, ok: true, line: line('Mira', 'The key turns! Inside: a can of lamp oil — and the logbook page: "Door code is the year the lamp was first lit."') };
-  }
-
-  // Puzzle 4a — fill the lamp with oil.
-  if (hotspotId === 'lamp' && itemId === 'oil-can') {
-    if (state.flags.lampFilled) return { handled: true, ok: false, line: line('Mira', 'The lamp is already full of oil.') };
-    inventoryRemove(state.inv, 'oil-can');
-    state.flags.lampFilled = true;
-    return { handled: true, ok: true, line: line('Mira', 'Glug, glug. The lamp drinks the oil. Now it needs a flame.') };
-  }
-
-  // Puzzle 4b — light the filled lamp with matches.
-  if (hotspotId === 'lamp' && itemId === 'matches') {
-    if (state.flags.lampLit) return { handled: true, ok: false, line: line('Mira', 'The lamp is already burning.') };
-    if (!state.flags.lampFilled) {
-      return { handled: true, ok: false, line: line('Mira', 'The match flares and dies — the lamp is dry. It needs oil first.') };
-    }
-    inventoryRemove(state.inv, 'matches');
-    state.flags.lampLit = true;
-    return { handled: true, ok: true, line: line('Mira', 'The wick catches! Warm light fills the lamp room — but the lens is filmed with salt, and the beam is dim.') };
-  }
-
-  // Puzzle 4c — clean the salt-filmed lens with the rag.
-  if (hotspotId === 'lens' && itemId === 'rag') {
-    if (state.flags.lensClean) return { handled: true, ok: false, line: line('Mira', 'The lens already gleams.') };
-    inventoryRemove(state.inv, 'rag');
-    state.flags.lensClean = true;
-    return { handled: true, ok: true, line: line('Mira', 'Stroke by stroke, the salt comes away. The prisms gleam — now the light can reach the sea.') };
-  }
-
-  // Puzzle 4d — fit the crank and turn the lens. This is the win.
-  if (hotspotId === 'crank-socket' && itemId === 'crank') {
-    if (state.flags.crankOn) return { handled: true, ok: false, line: line('Mira', 'The crank is already fitted.') };
-    if (!state.flags.lampLit) {
-      return { handled: true, ok: false, line: line('Mira', 'The crank fits — but there is no light to turn yet. The lamp first.') };
-    }
-    if (!state.flags.lensClean) {
-      return { handled: true, ok: false, line: line('Mira', 'The crank fits — but the lens is still filmed with salt. Clean it first, or the beam will be a blur.') };
-    }
-    inventoryRemove(state.inv, 'crank');
-    state.flags.crankOn = true;
-    state.flags.won = true;
-    return { handled: true, ok: true, win: true, line: line('Mira', 'The crank turns — the great lens swings round, and a blade of light sweeps the black sea. The Petrel will see it. She will see it!') };
-  }
-
-  return { handled: false, ok: false, line: line('Mira', `The ${item.name.toLowerCase()} does nothing here.`) };
-}
-
-/** Click a hotspot with no item selected: take / talk / open / look. */
-export function useHotspot(state, hotspotId) {
+/** Click a hotspot with nothing selected (or with Look mode handled by the UI). */
+export function useHotspot(state, spotId) {
+  state.clicks += 1;
   const f = state.flags;
-  switch (hotspotId) {
-    case 'pantry': {
-      if (inventoryHas(state.inv, 'fish')) return { ok: false, line: line('Mira', 'The pantry is empty now — just the smell of dried fish.') };
-      inventoryAdd(state.inv, 'fish');
-      return { ok: true, line: line('Mira', 'A dried fish, from the pantry shelf. Somebody in this cottage will want this.') };
+
+  switch (spotId) {
+    case 'toolbox':
+      if (f.toolboxOpen) return ok('Tilda', 'The toolbox stands open — the gear and the note came from inside it.');
+      if (f.toolboxOiled) {
+        f.toolboxOpen = true;
+        inventoryAdd(state.inv, 'brass-gear');
+        inventoryAdd(state.inv, 'torn-note');
+        return ok('Tilda', 'The oiled lid swings open! Inside: a brass gear — the clock\'s missing tooth — and a torn note with a rhyme on it.');
+      }
+      return ok('Tilda', 'Rusted shut. The flood last spring seized the lid solid. It needs oil before it will budge.');
+    case 'crow':
+      return { ok: true, line: crowLine(state) };
+    case 'panel':
+      if (f.panelOpen) return ok('Tilda', 'The panel hangs open, the empty gear socket waiting inside.');
+      return ok('Tilda', 'The clock panel is screwed shut. Four flat-head screws — I need a screwdriver.');
+    case 'gears':
+      if (f.gearFitted) {
+        return ok('Tilda', f.gearsOiled
+          ? 'The gears gleam with fresh oil, meshed and ready.'
+          : 'The gear is fitted, but the old gears grind dry. They need oil before they will turn.');
+      }
+      return ok('Tilda', 'The great gears, still as a held breath. One socket stands empty — a gear is missing.');
+    case 'winder':
+      if (f.wound) return ok('Tilda', 'The winder is wound tight. The clock is ready to strike.');
+      return ok('Tilda', 'The winding socket. It needs the crank handle to turn it.');
+    case 'lever':
+      if (f.won) return { ok: true, line: winLine(), win: true };
+      if (!f.gearFitted) return ok('Tilda', 'Not yet — the clock is missing a gear. Pulling the lever now would only strain the works.');
+      if (!f.gearsOiled) return ok('Tilda', 'Not yet — the dry gears would seize. Oil them first.');
+      if (!f.wound) return ok('Tilda', 'Not yet — the clock has no power wound in. The crank handle turns the winder.');
+      f.won = true;
+      return { ok: true, line: winLine(), win: true };
+    case 'tower-door': {
+      if (f.doorOpen) {
+        state.room = 'tower';
+        return ok('Tilda', 'Up the winding stair, into the clock room.');
+      }
+      if (!state.inv.includes('tower-key')) {
+        return ok('Tilda', 'The tower door is locked, bolted from the outside. The key must be somewhere in town — Corvus collects shiny things.');
+      }
+      if (!f.boltUnlocked) {
+        f.boltUnlocked = true;
+        return { ok: true, line: { speaker: 'Tilda', text: 'The tower key turns — the bolt slides back with a clunk. Now the three dials on the lock. The plaque and the note agree: three bells, one owl, seven stars.' }, openLock: true };
+      }
+      return { ok: true, line: { speaker: 'Tilda', text: 'The bolt is open. Only the three dials stand between me and the clock.' }, openLock: true };
     }
-    case 'matches': {
-      if (inventoryHas(state.inv, 'matches') || f.lampLit) return { ok: false, line: line('Mira', 'The mantel is bare — just dust and a brass candlestick.') };
-      inventoryAdd(state.inv, 'matches');
-      return { ok: true, line: line('Mira', 'A box of matches. Dry, thank goodness.') };
+    case 'door-courtyard':
+      state.room = 'courtyard';
+      return ok('Tilda', 'Out into the courtyard. Festival lanterns everywhere — and Corvus on his fountain, as always.');
+    case 'door-workshop':
+      state.room = 'workshop';
+      return ok('Tilda', 'Back in my workshop. The smell of oil and rain.');
+    case 'tower-stairs':
+      state.room = 'courtyard';
+      return ok('Tilda', 'Down the stairs, back to the courtyard.');
+    default: {
+      const target = exitTarget(state.room, spotId);
+      if (target) {
+        state.room = target;
+        return ok('Tilda', 'On my way.');
+      }
+      if (['oil-can', 'button', 'screwdriver', 'crank'].includes(spotId) && !state.taken[spotId]) {
+        state.taken[spotId] = true;
+        inventoryAdd(state.inv, spotId);
+        return { ok: true, line: pickupLine(spotId) };
+      }
+      if (['workshop-window', 'wall-clock', 'fountain', 'notice-board', 'plaque', 'tower-window'].includes(spotId)) {
+        return { ok: true, line: lookLine(spotId, state) };
+      }
+      return ok('Tilda', 'Nothing to do there.');
     }
-    case 'barnaby': return { ok: true, line: barnabyLine(state) };
-    case 'cushion': {
-      if (!f.catFed) return { ok: false, line: line('Mira', 'Barnaby is asleep on the cushion, and moving a sleeping cat is a crime in this house.') };
-      if (f.keyTaken) return { ok: false, line: line('Mira', 'Just the cushion now, dented where Barnaby slept.') };
-      f.keyTaken = true;
-      inventoryAdd(state.inv, 'brass-key');
-      return { ok: true, line: line('Mira', 'Under the cushion — a small brass key! Barnaby was sleeping on the answer all along.') };
-    }
-    case 'drawer': {
-      if (f.drawerOpen) return { ok: false, line: line('Mira', 'The drawer stands open, empty but for the logbook page.') };
-      return { ok: false, line: line('Mira', 'Locked. A small brass key would fit this — a very small one.') };
-    }
-    case 'door': {
-      if (f.doorOpen) return { ok: true, line: line('Mira', 'The tower door stands open. Up the stairs to the lamp room.') };
-      return { ok: false, needsLock: true, line: line('Mira', 'The tower door is locked with a brass combination dial. Four numbers. The logbook said: the year the lamp was first lit.') };
-    }
-    case 'plaque': {
-      return { ok: true, line: line('Mira', 'The brass plaque reads: "GULL ROCK LIGHT — EST. 1847". Eighteen forty-seven. That must be the door code.') };
-    }
-    case 'lamp': {
-      if (f.lampLit) return { ok: false, line: line('Mira', 'The lamp burns steady. What it needs now is a clean lens and a turning crank.') };
-      if (f.lampFilled) return { ok: false, line: line('Mira', 'The lamp is full of oil. It only needs a flame — matches.') };
-      return { ok: false, line: line('Mira', 'The great lamp is dark and dry. It needs oil, then a flame.') };
-    }
-    case 'lens': {
-      if (f.lensClean) return { ok: false, line: line('Mira', 'The lens gleams, every prism clear.') };
-      return { ok: false, line: line('Mira', 'The lens is filmed white with salt. A rag would cut through it — the cupboard keeps one.') };
-    }
-    case 'crank-socket': {
-      if (f.crankOn) return { ok: false, line: line('Mira', 'The crank is fitted and the lens is turning.') };
-      return { ok: false, line: line('Mira', 'A brass socket beside the lens, empty. A crank handle would fit here — the toolbox may hold one.') };
-    }
-    case 'toolbox': {
-      if (inventoryHas(state.inv, 'crank') || f.crankOn) return { ok: false, line: line('Mira', 'The toolbox is open: spanners, wicks, and nothing else I need.') };
-      inventoryAdd(state.inv, 'crank');
-      return { ok: true, line: line('Mira', 'The crank handle! Heavy brass, worn smooth by my grandfather’s hands. It fits the socket by the lens.') };
-    }
-    case 'cupboard': {
-      if (inventoryHas(state.inv, 'rag') || f.lensClean) return { ok: false, line: line('Mira', 'The cupboard holds spare wicks and polish — nothing else I need.') };
-      inventoryAdd(state.inv, 'rag');
-      return { ok: true, line: line('Mira', 'A clean rag, soft as a cloud. Just right for salt-filmed glass.') };
-    }
-    case 'mira': {
-      return { ok: true, line: miraSelfLine(state) };
-    }
-    default:
-      return { ok: false, line: null };
   }
 }
 
-/** Check a 4-digit code against the tower door. Returns true when it opens. */
+/** Use a selected inventory item on a hotspot. */
+export function tryUseItem(state, itemId, spotId) {
+  state.clicks += 1;
+  const f = state.flags;
+  const has = state.inv.includes(itemId);
+  if (!has) return ok('Tilda', 'I am not carrying that.');
+
+  // The note is read, not used on things.
+  if (itemId === 'torn-note') return { ok: true, line: readNote() };
+
+  switch (spotId) {
+    case 'toolbox':
+      if (itemId === 'oil-can') {
+        if (f.toolboxOpen) return ok('Tilda', 'The toolbox is already open.');
+        if (f.toolboxOiled) return ok('Tilda', 'Already oiled — now lift the lid.');
+        f.toolboxOiled = true;
+        return ok('Tilda', 'Oil seeps into the rusted hinge. The lid should lift now.');
+      }
+      break;
+    case 'crow':
+      if (itemId === 'button') {
+        if (f.crowFed) return ok('Tilda', 'Corvus already traded with me — he keeps his bargains.');
+        f.crowFed = true;
+        inventoryRemove(state.inv, 'button');
+        inventoryAdd(state.inv, 'tower-key');
+        return { ok: true, line: { speaker: 'Corvus', text: 'Caw! He snatches the button, does a delighted hop — and drops the heavy tower key at my feet. A fair trade, by crow law.' } };
+      }
+      return ok('Tilda', 'Corvus eyes it, unimpressed. He only trades for something shiny.');
+    case 'panel':
+      if (itemId === 'screwdriver') {
+        if (f.panelOpen) return ok('Tilda', 'The panel is already open.');
+        f.panelOpen = true;
+        return ok('Tilda', 'Four screws, out one by one. The panel swings open — there is the empty gear socket.');
+      }
+      break;
+    case 'gears':
+      if (itemId === 'brass-gear') {
+        if (!f.panelOpen) return ok('Tilda', 'The panel is still screwed shut — I cannot reach the gears yet.');
+        if (f.gearFitted) return ok('Tilda', 'The gear is already fitted.');
+        f.gearFitted = true;
+        inventoryRemove(state.inv, 'brass-gear');
+        return ok('Tilda', 'The brass gear slides into the empty socket and meshes with a satisfying click.');
+      }
+      if (itemId === 'oil-can') {
+        if (!f.gearFitted) return ok('Tilda', 'Oil will not help yet — the mechanism is missing its gear.');
+        if (f.gearsOiled) return ok('Tilda', 'Already oiled — the gears gleam.');
+        f.gearsOiled = true;
+        return ok('Tilda', 'Oil on every tooth. The gears turn smooth as butter now.');
+      }
+      break;
+    case 'winder':
+      if (itemId === 'crank') {
+        if (!f.gearFitted || !f.gearsOiled) return ok('Tilda', 'Not yet — winding a dry, gearless clock would only grind it. Fit the gear and oil it first.');
+        if (f.wound) return ok('Tilda', 'Already wound tight.');
+        f.wound = true;
+        return ok('Tilda', 'The crank turns, the weights rise, the clock drinks in power. It is ready to strike.');
+      }
+      break;
+    default:
+      break;
+  }
+  return ok('Tilda', 'That does not work there.');
+}
+
+/** Try the three-dial combination on the tower door. */
 export function tryDoorCode(state, code) {
+  state.clicks += 1;
   if (code === DOOR_CODE) {
     state.flags.doorOpen = true;
-    return true;
+    state.room = 'tower';
+    return { ok: true, line: { speaker: 'Tilda', text: 'Three — one — seven. The dials click, the door swings open, and the clock room waits above.' } };
   }
-  return false;
+  return { ok: false, line: { speaker: 'Tilda', text: 'Nothing. The dials are wrong — the rhyme says three bells, one owl, seven stars.' } };
+}
+
+function ok(speaker, text) {
+  return { ok: true, line: { speaker, text } };
 }

@@ -1,56 +1,65 @@
-// dialogue.js — everything anyone says, and what Barnaby remembers.
-// Mira narrates; Barnaby the cat answers in his own way. The dialogue box
-// always shows the latest line, so the judge's screenshots always carry one.
+// dialogue.js — every spoken line in "Tilda and the Midnight Clock".
+// Lines are functions of the game state so the crow (and Tilda herself)
+// remember what the player has already done.
 
-export const INTRO_LINE = {
-  speaker: 'Mira',
-  text: 'The lamp is out, the storm is in, and the SS Petrel is out there in the dark. I have to relight Gull Rock tonight — before the ship finds the rocks.',
-};
+export function introLine() {
+  return {
+    speaker: 'Tilda',
+    text: 'The town clock stopped at 11:47 and the midnight festival starts when it strikes twelve. I have one evening to wake it up again.',
+  };
+}
 
-/** Lines Barnaby "says". He remembers whether Mira fed him. */
-export function barnabyLine(state) {
-  if (state.flags.catFed) {
+export function lookLine(spotId, state) {
+  const lines = {
+    'workshop-window': 'Rain on the glass, and the square below already stringing up festival lanterns. No time to watch it.',
+    'wall-clock': 'My little practice clock. Also stopped — at 11:47, just like the big one. Whatever stopped the tower stopped them all.',
+    'toolbox': state.flags.toolboxOpen
+      ? 'The toolbox stands open, its rusted lid finally beaten. The gear and the torn note came from inside.'
+      : 'My toolbox, rusted shut after the flood last spring. Oil might free the lid.',
+    'fountain': 'The old fountain, dry since the clock stopped. Corvus the crow treats it as his throne.',
+    'notice-board': 'Festival poster: "MIDNIGHT BELLS — the town clock strikes twelve and the lanterns rise!" If it never strikes, there is no festival.',
+    'plaque': 'A brass plaque by the tower door: "The tower door remembers the festival rhyme — three bells, one owl, seven stars."',
+    'tower-window': 'From up here the whole town glitters with lanterns. They are all waiting on me.',
+    'gears': state.flags.gearFitted
+      ? 'The brass gear sits in the mechanism, meshed and true.'
+      : 'The great gears, still as a held breath. One tooth is missing a gear entirely — there is an empty socket.',
+    'winder': state.flags.wound
+      ? 'The winder is wound tight. The clock is ready to strike.'
+      : 'The winding socket. It needs the crank handle to turn it.',
+    'lever': 'The strike lever. Pull it only when the clock is whole — gear fitted, gears oiled, winder wound.',
+    'crow': state.flags.crowFed
+      ? 'Corvus hops from foot to foot, pleased with himself. He already gave me the tower key — crows remember a kindness.'
+      : 'Corvus the crow, eyeing anything shiny. He collects treasures and guards them like a tiny feathered dragon.',
+  };
+  return { speaker: 'Tilda', text: lines[spotId] ?? 'Nothing unusual there.' };
+}
+
+export function crowLine(state) {
+  if (state.flags.crowFed) {
     return {
-      speaker: 'Barnaby',
-      text: 'Purrr. Barnaby bumps his head against your hand — he remembers the fish, and he will remember it tomorrow too.',
+      speaker: 'Corvus',
+      text: 'Caw! (Translation: the key was a fair trade, and I shall tell the other crows you are a friend of shiny things.)',
     };
   }
   return {
-    speaker: 'Barnaby',
-    text: 'Mrrp. Barnaby is curled tight on the green cushion and will not move. His eyes say: fish first, keeper.',
+    speaker: 'Corvus',
+    text: 'Caw! Caw! (He puffs up proudly and points his beak at the shiny button, then at the tower key glinting in his nest.)',
   };
 }
 
-/** Mira talking to herself (clicking on Mira). Changes as the job progresses. */
-export function miraSelfLine(state) {
-  if (state.flags.won) return { speaker: 'Mira', text: 'The light is turning. Gull Rock is itself again.' };
-  if (state.flags.lampLit && state.flags.lensClean && !state.flags.crankOn) {
-    return { speaker: 'Mira', text: 'Lamp lit, lens clean. Now the crank — the lens has to turn, or the beam just stares at one wave.' };
-  }
-  if (state.flags.lampLit) {
-    return { speaker: 'Mira', text: 'The lamp burns! But the lens is filmed with salt — the light will never reach the sea like this.' };
-  }
-  if (state.flags.doorOpen) {
-    return { speaker: 'Mira', text: 'The tower door is open. Up the stairs — the lamp room is waiting, and so is the Petrel.' };
-  }
-  if (state.flags.drawerOpen) {
-    return { speaker: 'Mira', text: 'Oil in hand, and the logbook says the door code is the year the lamp was first lit. The plaque by the tower door will know it.' };
-  }
-  return { speaker: 'Mira', text: 'Keep moving, Mira. Fish for the cat, key for the drawer, oil for the lamp. One thing at a time.' };
-}
-
-/** What the room itself says when Mira looks at something with no puzzle on it. */
-export function lookLine(hotspotId) {
+export function pickupLine(itemId) {
   const lines = {
-    window: { speaker: 'Mira', text: 'Rain hammers the window. Somewhere out there, the Petrel is steering by a light that is not shining.' },
-    fireplace: { speaker: 'Mira', text: 'The fire is down to embers. It kept the cottage warm all evening — but embers cannot light a lighthouse.' },
-    logbook: { speaker: 'Mira', text: 'The logbook, open at tonight: "Lamp out. Storm rising. Petrel due before midnight." My own handwriting, and it still frightens me.' },
-    sea: { speaker: 'Mira', text: 'The sea is black glass tonight, breaking white on the rocks. No light on the water at all.' },
-    tower: { speaker: 'Mira', text: 'Gull Rock tower, sixty feet of stone my grandfather kept. Tonight it is just a dark finger pointing at the sky.' },
-    ship: { speaker: 'Mira', text: 'There — a running light, far off. The Petrel, feeling her way. She has maybe an hour before the rocks.' },
-    lens: { speaker: 'Mira', text: 'The great Fresnel lens, a hundred prisms of glass. Beautiful, and useless while it is filmed with salt.' },
-    toolbox: { speaker: 'Mira', text: 'My grandfather’s toolbox. Everything in it has fixed this lamp at least once.' },
-    cupboard: { speaker: 'Mira', text: 'The lamp-room cupboard: rags, spare wicks, and a tin of polish. A keeper’s whole life in one cupboard.' },
+    'oil-can': 'Oil can, taken. It sloshes — still half full.',
+    'button': 'A shiny brass button from my grandfather\'s coat. Corvus would trade his own tail feathers for something this bright.',
+    'screwdriver': 'Screwdriver, taken. Flat head, good grip.',
+    'crank': 'The winding crank, hanging on its hook. Heavy, honest iron.',
   };
-  return lines[hotspotId] || { speaker: 'Mira', text: 'Nothing more to see here.' };
+  return { speaker: 'Tilda', text: lines[itemId] ?? 'Taken.' };
+}
+
+export function winLine() {
+  return {
+    speaker: 'Tilda',
+    text: 'The clock strikes twelve — and every lantern in Brindlewick rises at once. The festival is saved, and I did it with oil, a gear, and one very bribed crow.',
+  };
 }
