@@ -1,0 +1,281 @@
+/* The Last Light of Gull Rock — styles.
+   Warm parchment UI over the painted canvas; hotspots glow so they read
+   as usable at a glance, and the layout fits a 1280x720 desktop window
+   as well as a phone held upright. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0c1220;
+  color: #f2e8d5;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+#app {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 14px 12px;
+}
+
+#topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+  color: #ffd76a;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+#room-blurb {
+  margin: 2px 0 0;
+  font-style: italic;
+  color: #c9bdd6;
+  font-size: 14px;
+}
+
+.top-right { text-align: right; flex-shrink: 0; }
+#room-name { margin: 0; font-size: 18px; font-weight: bold; color: #ffe9a8; }
+#clock { margin: 2px 0 0; font-size: 13px; color: #b8ad97; font-family: ui-monospace, monospace; }
+
+#objective {
+  margin: 6px 0;
+  padding: 6px 12px;
+  background: #1a2438;
+  border-left: 4px solid #ffd76a;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+/* --- the painted stage --- */
+#stage {
+  position: relative;
+  width: min(100%, 920px);
+  margin: 0 auto;
+  aspect-ratio: 16 / 9;
+  border: 3px solid #5a4a2c;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #101c30;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hotspots { position: absolute; inset: 0; }
+
+.hotspot {
+  position: absolute;
+  padding: 0;
+  background: transparent;
+  border: 2px dashed rgba(255, 215, 106, 0);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.hotspot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe9a8 0%, #ffd76a 45%, rgba(255, 215, 106, 0) 75%);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.75; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+.hotspot:hover, .hotspot:focus-visible {
+  border-color: rgba(255, 215, 106, 0.9);
+  background: rgba(255, 215, 106, 0.12);
+  outline: none;
+}
+
+.hotspot-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: rgba(12, 18, 32, 0.92);
+  color: #ffe9a8;
+  border: 1px solid #ffd76a;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.hotspot:hover .hotspot-tag, .hotspot:focus-visible .hotspot-tag { opacity: 1; }
+
+.hotspot.exit::after { background: radial-gradient(circle, #a8e6a1 0%, #5cb85c 45%, rgba(92, 184, 92, 0) 75%); }
+
+/* --- panels over the scene --- */
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(430px, 88%);
+  background: rgba(16, 22, 38, 0.97);
+  border: 2px solid #c9a227;
+  border-radius: 12px;
+  padding: 18px 20px;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  z-index: 5;
+}
+
+.panel h2 { margin: 0 0 8px; color: #ffd76a; font-size: 21px; }
+.panel p { margin: 8px 0; font-size: 15px; line-height: 1.45; }
+.panel.shake { animation: shake 0.4s ease-in-out; }
+@keyframes shake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(calc(-50% - 8px), -50%); }
+  75% { transform: translate(calc(-50% + 8px), -50%); }
+}
+
+#dials { display: flex; justify-content: center; gap: 10px; margin: 12px 0 4px; }
+.dial {
+  width: 56px;
+  height: 64px;
+  font-size: 34px;
+  font-family: Georgia, serif;
+  color: #ffe9a8;
+  background: #24304a;
+  border: 2px solid #c9a227;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dial:hover { background: #31405f; }
+#lock-code { font-family: ui-monospace, monospace; letter-spacing: 4px; color: #b8ad97; }
+
+.panel-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+.panel.win { width: min(520px, 90%); }
+.panel.win h2 { font-size: 26px; }
+
+/* --- dialogue --- */
+#dialogue {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin-top: 8px;
+  padding: 10px 14px;
+  min-height: 54px;
+  background: #f2e8d5;
+  color: #241a08;
+  border-radius: 8px;
+  border: 2px solid #c9a227;
+}
+
+#speaker {
+  margin: 0;
+  font-weight: bold;
+  color: #8a5a12;
+  flex-shrink: 0;
+}
+
+#dialogue-text { margin: 0; font-size: 16px; line-height: 1.45; }
+
+/* --- inventory --- */
+#inventory-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 6px 12px;
+  background: #1a2438;
+  border: 1px solid #3a4a68;
+  border-radius: 8px;
+  min-height: 56px;
+}
+
+#inventory-label {
+  font-weight: bold;
+  color: #ffd76a;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+#inventory { display: flex; gap: 10px; flex-wrap: wrap; }
+.inv-empty { color: #b8ad97; font-style: italic; font-size: 14px; }
+
+.inv-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: #24304a;
+  color: #f2e8d5;
+  border: 2px solid #5a6a8a;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: Georgia, serif;
+  font-size: 15px;
+}
+.inv-slot:hover { border-color: #ffd76a; }
+.inv-slot.selected { border-color: #ffd76a; background: #3a2f14; box-shadow: 0 0 0 2px rgba(255, 215, 106, 0.5); }
+.inv-icon { font-size: 22px; }
+
+#selected-line { margin: 4px 2px 0; color: #b8ad97; font-size: 13px; font-style: italic; }
+
+/* --- controls --- */
+#controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.btn {
+  padding: 8px 14px;
+  background: #24304a;
+  color: #f2e8d5;
+  border: 1px solid #5a6a8a;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: Georgia, serif;
+  font-size: 15px;
+}
+.btn:hover { border-color: #ffd76a; }
+.btn.primary { background: #8a5a12; border-color: #ffd76a; color: #fff3d0; }
+.key { color: #b8ad97; font-size: 12px; }
+#help { color: #8a93a8; font-size: 13px; margin-left: auto; }
+
+#status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- small screens --- */
+@media (max-width: 640px) {
+  h1 { font-size: 19px; }
+  #room-blurb { display: none; }
+  #dialogue-text { font-size: 14px; }
+  #dialogue { min-height: 56px; padding: 10px 12px; }
+  .hotspot-tag { display: none; }
+  .dial { width: 46px; height: 54px; font-size: 28px; }
+  #help { display: none; }
+}

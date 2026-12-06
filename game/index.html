@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Light of Gull Rock — a point and click adventure</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main id="app">
+  <header id="topbar">
+    <div class="title-block">
+      <h1>The Last Light of Gull Rock</h1>
+      <p id="room-blurb">Warm lamplight, the smell of the sea, and a cat on the good cushion.</p>
+    </div>
+    <div class="top-right">
+      <p id="room-name">Keeper's Cottage</p>
+      <p id="clock">⏱ 00:00 · 0 clicks</p>
+    </div>
+  </header>
+
+  <p id="objective">Objective: find a way to move Barnaby off his cushion.</p>
+
+  <section id="stage" aria-label="Game scene">
+    <canvas id="scene" width="1280" height="720" aria-label="Painted scene: the lighthouse keeper's cottage on a stormy night"></canvas>
+    <div id="hotspots"></div>
+
+    <div id="lock-panel" class="panel" hidden>
+      <h2>Tower door — combination lock</h2>
+      <p id="lock-message">Four numbers — the year the lamp was first lit.</p>
+      <div id="dials">
+        <button type="button" class="dial" data-value="0" aria-label="First digit">0</button>
+        <button type="button" class="dial" data-value="0" aria-label="Second digit">0</button>
+        <button type="button" class="dial" data-value="0" aria-label="Third digit">0</button>
+        <button type="button" class="dial" data-value="0" aria-label="Fourth digit">0</button>
+      </div>
+      <p id="lock-code">– – – –</p>
+      <div class="panel-buttons">
+        <button type="button" id="lock-try" class="btn primary">Try the code</button>
+        <button type="button" id="lock-close" class="btn">Step away</button>
+      </div>
+    </div>
+
+    <div id="win-screen" class="panel win" hidden>
+      <h2>✦ The light is turning ✦</h2>
+      <p>The great lens swings round, and a blade of light sweeps the black sea. Far off, the SS Petrel turns her bow toward it — toward home.</p>
+      <p id="win-stats"></p>
+      <p>Thank you for playing <em>The Last Light of Gull Rock</em>.</p>
+      <button type="button" id="play-again" class="btn primary">Play again</button>
+    </div>
+  </section>
+
+  <section id="dialogue" aria-live="polite">
+    <p id="speaker">Mira</p>
+    <p id="dialogue-text">The lamp is out, the storm is in, and the SS Petrel is out there in the dark.</p>
+  </section>
+
+  <section id="inventory-bar">
+    <div id="inventory-label">Inventory</div>
+    <div id="inventory"></div>
+  </section>
+  <p id="selected-line">Click a glowing spot to interact.</p>
+
+  <footer id="controls">
+    <button type="button" id="hint-button" class="btn">💡 Hint <span class="key">(H)</span></button>
+    <button type="button" id="look-toggle" class="btn" aria-pressed="false">👁 Look</button>
+    <button type="button" id="mute-button" class="btn">🔊 Sound on</button>
+    <button type="button" id="restart-button" class="btn">↺ Restart <span class="key">(R)</span></button>
+    <span id="help">Mouse to play · H hint · M sound · R restart · Esc closes the lock</span>
+  </footer>
+</main>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
